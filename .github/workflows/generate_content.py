@@ -2,7 +2,11 @@
 import os
 import requests
 
-api_key = os.environ["GEMINI_API_KEY"]
+api_key = os.environ.get("GEMINI_API_KEY")
+
+if not api_key:
+    raise RuntimeError("GEMINI_API_KEY is missing from GitHub Secrets")
+
 model = "gemini-3.8-flash"
 
 prompt = """
@@ -19,10 +23,7 @@ Requirements:
 Return everything in clear Urdu.
 """
 
-url = (
-    "https://generativelanguage.googleapis.com/"
-    f"v1beta/models/{model}:generateContent"
-)
+url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 response = requests.post(
     url,
@@ -38,14 +39,22 @@ response = requests.post(
     timeout=120
 )
 
-response.raise_for_status()
+if response.status_code != 200:
+    print("Gemini API Error:", response.status_code)
+    print(response.text[:2000])
+    raise RuntimeError("Gemini content generation failed")
+
 data = response.json()
 
-text = data["candidates"][0]["content"]["parts"][0]["text"]
+try:
+    generated_text = data["candidates"][0]["content"]["parts"][0]["text"]
+except (KeyError, IndexError, TypeError):
+    print("Unexpected API response:", data)
+    raise RuntimeError("Could not read Gemini response")
 
 os.makedirs("output", exist_ok=True)
 
 with open("output/naat_content.txt", "w", encoding="utf-8") as file:
-    file.write(text)
+    file.write(generated_text)
 
 print("AI Naat content generated successfully!")
