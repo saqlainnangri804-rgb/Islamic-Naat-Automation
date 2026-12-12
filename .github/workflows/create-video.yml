@@ -1,33 +1,35 @@
 
+
 name: Islamic Naat Video Automation
 
 on:
   workflow_dispatch:
 
 jobs:
-  test-gemini:
+  generate-content:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      - name: Test Gemini API
+      - name: Install requirements
+        run: |
+          pip install -r requirements.txt
+
+      - name: Generate original Naat content
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            "https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}")
+          python generate_content.py
 
-          if [ "$STATUS" = "200" ]; then
-            echo "Gemini API connection successful"
-          else
-            echo "Gemini API connection failed. HTTP status: $STATUS"
-            exit 1
-          fi
-          
+      - name: Save generated content
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-naat-content
+          path: output/naat_content.txt
