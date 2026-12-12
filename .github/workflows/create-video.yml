@@ -1,10 +1,11 @@
+
 name: Islamic Naat Video Automation
 
 on:
   workflow_dispatch:
 
 jobs:
-  create-video:
+  test-gemini:
     runs-on: ubuntu-latest
 
     steps:
@@ -16,5 +17,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
-      - name: Check FFmpeg
-        run: ffmpeg -version
+      - name: Test Gemini API
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}")
+
+          if [ "$STATUS" = "200" ]; then
+            echo "Gemini API connection successful"
+          else
+            echo "Gemini API connection failed. HTTP status: $STATUS"
+            exit 1
+          fi
+          
