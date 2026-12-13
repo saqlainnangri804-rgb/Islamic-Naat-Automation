@@ -4,8 +4,11 @@ name: Islamic Naat Video Automation
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  generate-content:
+  generate-and-upload:
     runs-on: ubuntu-latest
 
     steps:
@@ -17,31 +20,33 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install requirements
-        run: pip install -r requirements.txt
       - name: Install FFmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
-      - name: Generate original Naat content
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt edge-tts
+
+      - name: Generate original Naat lyrics
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python generate_content.py
 
-      - name: Test RaoMusic connection
+      - name: Generate Urdu female voice and video
+        run: python free_test_video.py
+
+      - name: Upload video privately to YouTube
         env:
-          RAOMUSIC_API_KEY: ${{ secrets.RAOMUSIC_API_KEY }}
-        run: python create_video.py
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python youtube_upload.py
 
-      - name: Verify output files
-        run: |
-          echo "Files generated:"
-          find output -maxdepth 2 -type f -print
-          test -f output/list_models.json
-
-      - name: Upload all output files
+      - name: Save generated files
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: naat-debug-${{ github.run_id }}
+          name: naat-video-${{ github.run_id }}
           path: output/
-          if-no-files-found: error
+          if-no-files-found: warn
