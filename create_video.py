@@ -5,6 +5,7 @@ import urllib.request
 
 API_KEY = os.environ["RAOMUSIC_API_KEY"]
 URL = "https://www.raomusic.com/api/mcp"
+os.makedirs("output", exist_ok=True)
 
 def request(payload, session=None):
     headers = {
@@ -21,10 +22,10 @@ def request(payload, session=None):
         headers=headers,
         method="POST"
     )
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read().decode(), r.headers.get("MCP-Session-Id")
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return response.read().decode(), response.headers.get("MCP-Session-Id")
 
-def parse(body):
+def parse_response(body):
     for line in body.splitlines():
         if line.startswith("data:"):
             return json.loads(line[5:].strip())
@@ -49,25 +50,24 @@ request({
     "method": "notifications/initialized"
 }, session)
 
-def get_tool(name):
+def call_tool(name, arguments=None):
     body, _ = request({
         "jsonrpc": "2.0",
         "id": 2,
         "method": "tools/call",
         "params": {
             "name": name,
-            "arguments": {}
+            "arguments": arguments or {}
         }
     }, session)
-    return parse(body)
+    return parse_response(body)
 
-os.makedirs("output", exist_ok=True)
+for tool in ["check_account", "list_models", "estimate_credits"]:
+    print("Checking:", tool)
+    result = call_tool(tool)
 
-for name in ["check_account", "list_models", "list_song_tools"]:
-    print("Checking:", name)
-    result = get_tool(name)
+    with open(f"output/{tool}.json", "w", encoding="utf-8") as file:
+        json.dump(result, file, ensure_ascii=False, indent=2)
 
-    with open(f"output/{name}.json", "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
-
-print("SUCCESS: Account, models and song tools saved.")
+print("SUCCESS: RaoMusic connection ready.")
+print("No music generation or credits used.")
