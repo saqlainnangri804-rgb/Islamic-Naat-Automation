@@ -2,45 +2,35 @@
 import os
 import json
 import urllib.request
-import urllib.error
 
-API_KEY = os.environ.get("RAOMUSIC_API_KEY")
+API_KEY = os.environ["RAOMUSIC_API_KEY"]
 URL = "https://www.raomusic.com/api/mcp"
 
-if not API_KEY:
-    raise RuntimeError("RAOMUSIC_API_KEY secret missing")
-
-def call_mcp(payload, session_id=None):
+def request(payload, session=None):
     headers = {
         "Authorization": f"Bearer {API_KEY}",
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream"
     }
+    if session:
+        headers["MCP-Session-Id"] = session
 
-    if session_id:
-        headers["MCP-Session-Id"] = session_id
-
-    request = urllib.request.Request(
+    req = urllib.request.Request(
         URL,
-        data=json.dumps(payload).encode("utf-8"),
+        data=json.dumps(payload).encode(),
         headers=headers,
         method="POST"
     )
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read().decode(), r.headers.get("MCP-Session-Id")
 
-    with urllib.request.urlopen(request, timeout=60) as response:
-        body = response.read().decode("utf-8")
-        return body, response.headers.get("MCP-Session-Id")
-
-def parse_response(body):
-    if body.strip().startswith("data:"):
-        for line in body.splitlines():
-            if line.startswith("data:"):
-                return json.loads(line[5:].strip())
+def parse(body):
+    for line in body.splitlines():
+        if line.startswith("data:"):
+            return json.loads(line[5:].strip())
     return json.loads(body)
 
-print("Connecting to RaoMusic...")
-
-init_payload = {
+body, session = request({
     "jsonrpc": "2.0",
     "id": 1,
     "method": "initialize",
@@ -49,38 +39,35 @@ init_payload = {
         "capabilities": {},
         "clientInfo": {
             "name": "Islamic-Naat-Automation",
-            "version": "1.0.0"
+            "version": "1.0"
         }
     }
-}
+})
 
-body, session_id = call_mcp(init_payload)
-init_result = parse_response(body)
-
-if "error" in init_result:
-    raise RuntimeError(str(init_result["error"]))
-
-call_mcp({
+request({
     "jsonrpc": "2.0",
     "method": "notifications/initialized"
-}, session_id)
+}, session)
 
-body, _ = call_mcp({
-    "jsonrpc": "2.0",
-    "id": 2,
-    "method": "tools/list",
-    "params": {}
-}, session_id)
-
-tools_result = parse_response(body)
-
-if "error" in tools_result:
-    raise RuntimeError(str(tools_result["error"]))
+def get_tool(name):
+    body, _ = request({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+            "name": name,
+            "arguments": {}
+        }
+    }, session)
+    return parse(body)
 
 os.makedirs("output", exist_ok=True)
 
-with open("output/raomusic_tools.json", "w", encoding="utf-8") as f:
-    json.dump(tools_result, f, ensure_ascii=False, indent=2)
+for name in ["check_account", "list_models", "list_song_tools"]:
+    print("Checking:", name)
+    result = get_tool(name)
 
-print("SUCCESS: RaoMusic connected.")
-print("Available tools saved in output/raomusic_tools.json")
+    with open(f"output/{name}.json", "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+
+print("SUCCESS: Account, models and song tools saved.")
