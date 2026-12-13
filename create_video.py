@@ -25,7 +25,7 @@ def request(payload, session=None):
     with urllib.request.urlopen(req, timeout=60) as response:
         return response.read().decode(), response.headers.get("MCP-Session-Id")
 
-def parse_response(body):
+def parse(body):
     for line in body.splitlines():
         if line.startswith("data:"):
             return json.loads(line[5:].strip())
@@ -50,24 +50,50 @@ request({
     "method": "notifications/initialized"
 }, session)
 
-def call_tool(name, arguments=None):
+def call_tool(name, args=None):
     body, _ = request({
         "jsonrpc": "2.0",
         "id": 2,
         "method": "tools/call",
         "params": {
             "name": name,
-            "arguments": arguments or {}
+            "arguments": args or {}
         }
     }, session)
-    return parse_response(body)
+    result = parse(body)
 
-for tool in ["check_account", "list_models", "estimate_credits"]:
-    print("Checking:", tool)
-    result = call_tool(tool)
+    if "error" in result:
+        raise RuntimeError(f"{name}: {result['error']}")
 
-    with open(f"output/{tool}.json", "w", encoding="utf-8") as file:
-        json.dump(result, file, ensure_ascii=False, indent=2)
+    if result.get("result", {}).get("isError"):
+        raise RuntimeError(f"{name}: {result['result']}")
 
-print("SUCCESS: RaoMusic connection ready.")
-print("No music generation or credits used.")
+    return result
+
+checks = {
+    "check_account": {},
+    "list_models": {},
+    "estimate_credits": {
+        "model": "suno",
+        "version": "RAO_V1",
+        "type": "song",
+        "mode": "custom",
+        "params": {
+            "title": "Original Urdu Naat",
+            "lyrics": "[Verse]\nYa Nabi salam alaika\nDil se durood bhejte hain",
+            "style": "Urdu naat, gentle female lead singing, soft devotional melody",
+            "instrumental": False,
+            "vocalGender": "female"
+        }
+    }
+}
+
+for name, args in checks.items():
+    print("Running:", name)
+    result = call_tool(name, args)
+
+    with open(f"output/{name}.json", "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+
+print("SUCCESS: Account and female-vocal cost estimate completed.")
+print("No music was generated.")
