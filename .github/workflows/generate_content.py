@@ -1,60 +1,52 @@
 
+
+
 import os
-import requests
+from google import genai
 
 api_key = os.environ.get("GEMINI_API_KEY")
 
 if not api_key:
-    raise RuntimeError("GEMINI_API_KEY is missing from GitHub Secrets")
+    raise RuntimeError("GEMINI_API_KEY secret is missing.")
 
-model = "gemini-3.8-flash"
+client = genai.Client(api_key=api_key)
 
 prompt = """
-Create a completely original Urdu Islamic Naat.
+Write a completely original Urdu Islamic Naat.
 
 Requirements:
-- Write original devotional poetry in Urdu.
+- Use respectful devotional language.
 - Do not copy existing Naat lyrics.
-- Include a suitable title.
-- Include a YouTube description.
-- Include SEO tags and hashtags.
-- Include short thumbnail text.
+- Create a suitable Urdu title.
+- Write the complete original Naat.
+- Add a YouTube description.
+- Add relevant SEO tags and hashtags.
+- Add short thumbnail text.
 
-Return everything in clear Urdu.
+Return the result in clear Urdu with separate headings.
 """
 
-url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-
-response = requests.post(
-    url,
-    headers={
-        "x-goog-api-key": api_key,
-        "Content-Type": "application/json"
-    },
-    json={
-        "contents": [{
-            "parts": [{"text": prompt}]
-        }]
-    },
-    timeout=120
-)
-
-if response.status_code != 200:
-    print("Gemini API Error:", response.status_code)
-    print(response.text[:2000])
-    raise RuntimeError("Gemini content generation failed")
-
-data = response.json()
+print("Generating original Naat content...")
 
 try:
-    generated_text = data["candidates"][0]["content"]["parts"][0]["text"]
-except (KeyError, IndexError, TypeError):
-    print("Unexpected API response:", data)
-    raise RuntimeError("Could not read Gemini response")
+    response = client.interactions.create(
+        model="gemini-3.8-flash",
+        input=prompt,
+        store=False
+    )
 
-os.makedirs("output", exist_ok=True)
+    generated_text = response.output_text
 
-with open("output/naat_content.txt", "w", encoding="utf-8") as file:
-    file.write(generated_text)
+    if not generated_text:
+        raise RuntimeError("Gemini returned empty content.")
 
-print("AI Naat content generated successfully!")
+    os.makedirs("output", exist_ok=True)
+
+    with open("output/naat_content.txt", "w", encoding="utf-8") as file:
+        file.write(generated_text)
+
+    print("SUCCESS: Original Naat content generated!")
+
+except Exception as error:
+    print("GENERATION ERROR:", repr(error))
+    raise
