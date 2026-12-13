@@ -27,6 +27,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python generate_content.py
+      - name: Test RaoMusic connection
+        env:
+          RAOMUSIC_API_KEY: ${{ secrets.RAOMUSIC_API_KEY }}
+        run: |
+          python create_video.py
 
       - name: Save generated content
         uses: actions/upload-artifact@v4
