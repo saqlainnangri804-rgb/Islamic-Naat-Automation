@@ -1,6 +1,4 @@
 
-
-
 name: Islamic Naat Video Automation
 
 on:
@@ -32,8 +30,15 @@ jobs:
           RAOMUSIC_API_KEY: ${{ secrets.RAOMUSIC_API_KEY }}
         run: python create_video.py
 
-      - name: Save generated files
+      - name: Verify output files
+        run: |
+          echo "Files generated:"
+          find output -maxdepth 2 -type f -print
+          test -f output/raomusic_tools.json
+
+      - name: Upload all output files
         uses: actions/upload-artifact@v4
         with:
-          name: generated-naat-content
+          name: naat-debug-${{ github.run_id }}
           path: output/
+          if-no-files-found: error
