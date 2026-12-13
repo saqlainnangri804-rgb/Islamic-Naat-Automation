@@ -34,7 +34,7 @@ jobs:
         run: |
           echo "Files generated:"
           find output -maxdepth 2 -type f -print
-          test -f output/raomusic_tools.json
+          test -f output/list_models.json
 
       - name: Upload all output files
         uses: actions/upload-artifact@v4
