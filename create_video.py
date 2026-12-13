@@ -1,10 +1,13 @@
 
 import os
 import json
+import time
 import urllib.request
+import subprocess
 
 API_KEY = os.environ["RAOMUSIC_API_KEY"]
 URL = "https://www.raomusic.com/api/mcp"
+
 os.makedirs("output", exist_ok=True)
 
 def request(payload, session=None):
@@ -22,8 +25,8 @@ def request(payload, session=None):
         headers=headers,
         method="POST"
     )
-    with urllib.request.urlopen(req, timeout=60) as response:
-        return response.read().decode(), response.headers.get("MCP-Session-Id")
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read().decode(), r.headers.get("MCP-Session-Id")
 
 def parse(body):
     for line in body.splitlines():
@@ -63,37 +66,37 @@ def call_tool(name, args=None):
     result = parse(body)
 
     if "error" in result:
-        raise RuntimeError(f"{name}: {result['error']}")
-
-    if result.get("result", {}).get("isError"):
-        raise RuntimeError(f"{name}: {result['result']}")
+        raise RuntimeError(result["error"])
 
     return result
 
-checks = {
-    "check_account": {},
-    "list_models": {},
-    "estimate_credits": {
-        "model": "suno",
-        "version": "RAO_V1",
-        "type": "song",
-        "mode": "custom",
-        "params": {
-            "title": "Original Urdu Naat",
-            "lyrics": "[Verse]\nYa Nabi salam alaika\nDil se durood bhejte hain",
-            "style": "Urdu naat, gentle female lead singing, soft devotional melody",
-            "instrumental": False,
-            "vocalGender": "female"
-        }
+with open("output/naat_content.txt", encoding="utf-8") as f:
+    lyrics = f.read()
+
+print("Checking RaoMusic account...")
+account = call_tool("check_account")
+
+with open("output/check_account.json", "w") as f:
+    json.dump(account, f, indent=2)
+
+print("Checking exact generation price...")
+estimate = call_tool("estimate_credits", {
+    "model": "suno",
+    "version": "RAO_V1",
+    "type": "song",
+    "mode": "custom",
+    "params": {
+        "title": "Original Urdu Naat",
+        "lyrics": lyrics,
+        "style": "Urdu devotional naat, female lead singing, gentle melodic vocals, respectful spiritual atmosphere",
+        "instrumental": False,
+        "vocalGender": "female"
     }
-}
+})
 
-for name, args in checks.items():
-    print("Running:", name)
-    result = call_tool(name, args)
+with open("output/estimate_credits.json", "w") as f:
+    json.dump(estimate, f, ensure_ascii=False, indent=2)
 
-    with open(f"output/{name}.json", "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
-
-print("SUCCESS: Account and female-vocal cost estimate completed.")
-print("No music was generated.")
+print("Price estimate saved.")
+print("No paid generation was started.")
+print("Generation requires sufficient credits and explicit approval.")
