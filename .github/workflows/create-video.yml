@@ -1,5 +1,6 @@
 
 
+
 name: Islamic Naat Video Automation
 
 on:
@@ -19,21 +20,19 @@ jobs:
           python-version: "3.11"
 
       - name: Install requirements
-        run: |
-          pip install -r requirements.txt
+        run: pip install -r requirements.txt
 
       - name: Generate original Naat content
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          python generate_content.py
+        run: python generate_content.py
+
       - name: Test RaoMusic connection
         env:
           RAOMUSIC_API_KEY: ${{ secrets.RAOMUSIC_API_KEY }}
-        run: |
-          python create_video.py
+        run: python create_video.py
 
-      - name: Save generated content
+      - name: Save generated files
         uses: actions/upload-artifact@v4
         with:
           name: generated-naat-content
